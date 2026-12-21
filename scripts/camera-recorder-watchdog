@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+
+set -u
+
+CONFIG_FILE="${CONFIG_FILE:-/etc/camera-recorder.conf}"
+# shellcheck disable=SC1090
+source "$CONFIG_FILE"
+
+RECORDING_ROOT="${RECORDING_ROOT:-/media/recordings}"
+MAX_FILE_AGE="${MAX_RECORDING_AGE_SECONDS:-180}"
+
+CURRENT_TIME=$(date +%s)
+
+for CAMERA_NUMBER in 1 2 3 4; do
+    NAME_VARIABLE="CAMERA_${CAMERA_NUMBER}_NAME"
+    CAMERA_NAME="${!NAME_VARIABLE:-}"
+
+    [[ -z "$CAMERA_NAME" ]] && continue
+
+    CAMERA_DIRECTORY="${RECORDING_ROOT}/${CAMERA_NAME}"
+
+    if [[ " ${MODERATED_CAMERAS:-} " == *" $CAMERA_NAME "* ]]; then
+        NEWEST_FILE=$(stat -c '%Y.0' "/var/lib/camera-moderation/closed-$CAMERA_NAME" 2>/dev/null)
+    else
+        NEWEST_FILE=$(
+            find "$CAMERA_DIRECTORY" \
+                -maxdepth 1 \
+                -type f \
+                \( -name '*.mkv' -o -name '*.mp4' \) \
+                -printf '%T@ %p\n' 2>/dev/null |
+            sort -nr |
+            head -n 1
+        )
+    fi
+
+    if [[ -z "$NEWEST_FILE" ]]; then
+        echo "${CAMERA_NAME}: no recordings found; restarting service."
+        systemctl restart "camera-recorder@${CAMERA_NUMBER}.service"
+        continue
+    fi
+
+    FILE_TIME="${NEWEST_FILE%%.*}"
+    FILE_AGE=$((CURRENT_TIME - FILE_TIME))
+
+    if (( FILE_AGE > MAX_FILE_AGE )); then
+        echo "${CAMERA_NAME}: newest recording is ${FILE_AGE} seconds old; restarting."
+        systemctl restart "camera-recorder@${CAMERA_NUMBER}.service"
+    else
+        echo "${CAMERA_NAME}: healthy; newest file is ${FILE_AGE} seconds old."
+    fi
+done

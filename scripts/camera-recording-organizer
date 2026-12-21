@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+CONFIG_FILE="${CONFIG_FILE:-/etc/camera-recorder.conf}"
+# shellcheck disable=SC1090
+source "$CONFIG_FILE"
+
+RECORDING_ROOT="${RECORDING_ROOT:-/media/recordings}"
+
+# Yesterday's date (YYYY-MM-DD)
+YESTERDAY=$(date -d "yesterday" +%F)
+
+for CAMERA_DIR in "$RECORDING_ROOT"/*; do
+    [ -d "$CAMERA_DIR" ] || continue
+
+    DEST="$CAMERA_DIR/$YESTERDAY"
+    mkdir -p "$DEST"
+
+    shopt -s nullglob
+
+    for FILE in "$CAMERA_DIR"/*"${YESTERDAY}"*.mkv; do
+        mv -n "$FILE" "$DEST/"
+    done
+
+    for FILE in "$CAMERA_DIR"/*"${YESTERDAY}"*.mp4; do
+        mv -n "$FILE" "$DEST/"
+    done
+
+    shopt -u nullglob
+done
+
+# Optional Healthchecks.io ping. Set HEALTHCHECKS_PING_URL in the config to enable.
+if [[ -n "${HEALTHCHECKS_PING_URL:-}" ]]; then
+    curl -fsS -m 10 --retry 5 -o /dev/null "$HEALTHCHECKS_PING_URL"
+fi

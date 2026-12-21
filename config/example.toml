@@ -1,0 +1,26 @@
+private = "/var/lib/camera-moderation"
+archive = "/media/recordings"
+# Private sibling on archive filesystem, outside all shares
+transfer = "/media/.camera-transfer"
+mode = "review"
+provider = "cpu"
+cpu_fallback = false
+fps = 4
+high = 0.92
+gap = 0.5
+hits = 2
+# healthchecks = "https://checks.internal/ping/REPLACE"
+
+[thresholds]
+FEMALE_GENITALIA_EXPOSED = 0.65
+MALE_GENITALIA_EXPOSED = 0.65
+ANUS_EXPOSED = 0.70
+BUTTOCKS_EXPOSED = 0.75
+FEMALE_BREAST_EXPOSED = 0.75
+
+[cameras.living]
+# fps = 6
+# thresholds = { BUTTOCKS_EXPOSED = 0.80 }
+# [cameras.upstairs]
+# [cameras.basement]
+# [cameras.garage]

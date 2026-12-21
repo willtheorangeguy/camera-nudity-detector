@@ -1,0 +1,24 @@
+[Unit]
+Description=Private camera moderation
+RequiresMountsFor=/media/recordings /media/.camera-transfer /var/lib/camera-moderation
+After=local-fs.target
+
+[Service]
+User=moderator
+Group=camera-readers
+SupplementaryGroups=moderator
+UMask=0077
+ExecStart=/opt/moderation/.venv/bin/python /opt/moderation/worker.py run
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/media/recordings /media/.camera-transfer /var/lib/camera-moderation
+LimitCORE=0
+MemoryMax=2G
+TasksMax=128
+
+[Install]
+WantedBy=multi-user.target

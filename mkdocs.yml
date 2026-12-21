@@ -1,0 +1,22 @@
+INHERIT: .mkdocs-shared/shared/mkdocs.base.yml
+
+site_name: camera-nudity-detector
+site_description: Local moderation for finalized camera recordings.
+site_author: willtheorangeguy
+site_url: https://williamvdg.me/camera-nudity-detector/
+
+repo_url: https://github.com/willtheorangeguy/camera-nudity-detector
+repo_name: willtheorangeguy/camera-nudity-detector
+edit_uri: edit/main/docs/
+
+copyright: Copyright &copy; willtheorangeguy
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Installation: installation.md
+  - Configuration: configuration.md
+  - Architecture: architecture.md
+  - Benchmarks: benchmark.md
+  - Development: development.md
+  - License: license.md
