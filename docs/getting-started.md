@@ -1,60 +1,63 @@
-# One-camera rollout
+# Getting started
 
-record.sh reads the existing numbered config. Linux record.py uses private
-per-run incoming directories and epoch-second filenames. It consumes FFmpeg's
-flat segment list and verifies the old descriptor has closed and another
-segment is open, or the child exited successfully. It fsyncs and atomically
-renames to ready. Interrupted files can remain in incoming. Investigate these
-manually with that instance stopped. Never admit an unknown partial file
-based on age, size or ffprobe. The worker scans ready at startup and about
-every five seconds between jobs.
+Run the entire review pipeline on a synthetic two-second video. This test
+uses a temporary directory and does not start systemd or access a camera.
 
-First use a private test archive, its own transfer and private roots, and
-`worker.py run --config /path/to/test.toml` in the foreground via the venv.
-Create the test archive's living subdirectory. Copy the [synthetic fixture](benchmark.md) to incoming, close it and rename on the same filesystem into
-ready/living/living_2026-01-31_23-59-59.mkv. Confirm the date, ledger,
-permissions, SMB invisibility and backup exclusions before live rollout.
+## Prerequisites
 
-These are future deployment commands from the repository root as root. Back up
-current scripts and config first. Check for conflicting overrides. Keep
-`mode = "review"`. Review both Healthchecks consumers if using check-recordings.sh.
+Complete the [CPU quickstart](./quickstart.md). From the repository root
+with the virtual environment active, check the tools.
 
-```sh
-install -m 755 scripts/camera-recorder-watchdog scripts/check-recordings.sh scripts/camera-recording-organizer /usr/local/bin/
-install -d /etc/systemd/system/camera-recorder@1.service.d
-install -m 644 systemd/recorder.conf /etc/systemd/system/camera-recorder@1.service.d/50-moderation.conf
-systemctl daemon-reload
-systemctl enable --now camera-moderation.service
-systemctl stop camera-recorder-watchdog.timer
-# Set MODERATED_CAMERAS="living" in /etc/camera-recorder.conf
-systemctl restart camera-recorder@1
-journalctl -fu camera-moderation -u camera-recorder@1
+```bash
+python --version
+ffmpeg -version
+ffprobe -version
 ```
 
-After the first closure check /var/lib/camera-moderation/closed-living and
-restart with `systemctl start camera-recorder-watchdog.timer`. It checks the
-closure marker even when every clip is quarantined. Keep MAX_RECORDING_AGE_SECONDS
-above the longest keyframe-adjusted interval. Expand by uncommenting camera
-tables, restarting the worker and repeating override and marker checks for
-instances 2–4. Set `MODERATED_CAMERAS="living upstairs basement garage"` when
-all are switched.
+Use Python 3.11 or 3.12 and an FFmpeg build with the MPEG-4 encoder.
 
-## Rollback
+## First run
 
-Stop affected recorders first to preserve privacy. Inspect pending actions
-and preserve private files. Reverting to direct recording bypasses moderation
-for future footage. For the single-camera pilot:
+Create three sibling directories on a single local filesystem. The following
+commands use Bash and GNU sed. Keep the shell open for all steps.
 
-```sh
-systemctl stop camera-recorder-watchdog.timer camera-recorder@1
-systemctl disable --now camera-moderation
-mv /etc/systemd/system/camera-recorder@1.service.d/50-moderation.conf /root/50-moderation.conf.disabled
-# Remove living from MODERATED_CAMERAS and restore mode = "review".
-systemctl daemon-reload
-# Only if direct publication is acceptable:
-systemctl start camera-recorder@1 camera-recorder-watchdog.timer
+```bash
+umask 077
+demo=$(mktemp -d)
+mkdir -p "$demo"/{private/ready/living,archive/living,transfer}
+sed -e "s|^private = .*|private = \"$demo/private\"|" \
+    -e "s|^archive = .*|archive = \"$demo/archive\"|" \
+    -e "s|^transfer = .*|transfer = \"$demo/transfer\"|" \
+    -e 's/^mode = .*/mode = "review"/' config/example.toml > "$demo/demo.toml"
 ```
 
-Leave other moderated cameras and their worker running during partial rollback.
-Keep the ledger, incoming, ready and quarantine for private reconciliation.
-Never bulk move private directories into the archive.
+Generate one clip, then move it into ready only after FFmpeg exits successfully.
+
+```bash
+clip=living_2026-01-31_23-59-59.mkv
+ffmpeg -v error -f lavfi -i testsrc2=size=320x180:rate=20 -t 2 -c:v mpeg4 "$demo/test.mkv" &&
+    mv "$demo/test.mkv" "$demo/private/ready/living/$clip"
+python worker.py run --config "$demo/demo.toml"
+```
+
+Wait for the job log to show `"state": "published"`, then press Ctrl+C.
+The worker otherwise keeps polling. Check the resulting file and queue.
+
+```bash
+ffprobe -v error -show_entries format=duration "$demo/archive/living/2026-01-31/$clip"
+python worker.py status --config "$demo/demo.toml"
+```
+
+Expect a two-second video, `"queue": 0` and `"failed": 0`. Status reflects
+the last heartbeat. It becomes stale after you stop the worker.
+
+## What happened
+
+The worker read the recording date from the filename, sampled eight frames
+and published the complete MKV. The example clip has no expected match.
+If the destination is missing, check [Troubleshooting](./troubleshooting.md).
+
+## Next steps
+
+[Prepare the service account](./installation.md), [measure capacity](./benchmark.md)
+and [roll out one camera](./deployment.md). Keep the archive private during calibration.

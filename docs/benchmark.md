@@ -1,4 +1,4 @@
-# Capacity test
+# Benchmarks
 
 Run under a private unprivileged account. The benchmark reads its input
 without touching the ledger. A single configured camera is repeated four

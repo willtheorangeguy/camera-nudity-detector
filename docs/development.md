@@ -17,5 +17,5 @@ recorder descriptor checks and cross-filesystem publication with /dev/shm.
 CI runs both Python versions with the pinned model.
 
 Documentation uses the shared willtheorangeguy MkDocs configuration.
-Pull requests run documentation lint for changed pages. The Docs workflow
-is manually triggered and requires GitHub Pages configured for Actions.
+Pull requests run documentation lint for changed pages. The [Docs workflow](./ci-cd.md) publishes qualifying pushes to GitHub Pages.
+See [Testing](./testing.md) for focused checks.

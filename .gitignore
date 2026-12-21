@@ -27,3 +27,10 @@ recordings/
 incoming/
 ready/
 quarantine/
+docs/stylesheets/
+docs/javascript/
+docs/images/favicon.svg
+overrides/main.html
+overrides/partials/
+overrides/.icons/
+_docs_out/

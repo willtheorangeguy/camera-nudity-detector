@@ -1,7 +1,59 @@
-# Recorder integration
+# Architecture
+
+## Overview
+
+The worker controls publication. Only a completed scan or an explicit
+review release can place a staged clip in the archive.
+
+```mermaid
+flowchart TD
+    A[FFmpeg incoming] -->|Confirmed close| B[Ready directory]
+    B --> C[Worker and SQLite ledger]
+    C --> D[FFmpeg and NudeNet]
+    D -->|Scan error| E[Private retry or failure]
+    D -->|Clean| F[Dated archive]
+    D -->|Match in review| G[Private quarantine]
+    D -->|Match in auto-delete| H[Unlink MKV]
+    G -->|Release| F
+    G -->|Delete| H
+```
+
+## Components
+
+### Recorder
+
+`record.py` launches FFmpeg. It verifies the segment list and descriptor
+state before renaming the file. Only the recorder hands clips to ready.
+
+### Scanner
+
+`detect.py` validates the pinned model and class order. FFmpeg supplies
+sampled RGB frames to one warm session. A hit does not stop decoding.
+
+### Ledger and publisher
+
+`worker.py` discovers clips and records the intended filesystem operation
+before executing it. The jobs table uses the camera and filename as a unique
+pair. Identity and SHA-256 guard recovery. The pulse table tracks provider
+and progress. A separate SQLite mutex serializes operations.
+
+## Directory layout
+
+```text
+private/
+├── incoming/     recorder-owned open and interrupted files
+├── ready/        finalized clips grouped by camera
+├── quarantine/   flagged clips awaiting review
+├── ledger.db     jobs and worker heartbeat
+└── mutex.db      exclusive worker lock
+transfer/         verified cross-filesystem copies
+archive/          published camera and date directories
+```
+
+## Recorder integration
 
 The example /etc/camera-recorder.conf maps instances 1–4 to living, upstairs,
-basement and garage via go2rtc on 127.0.0.1 port 8554. camera-recorder@.service
+basement and garage via go2rtc on 127.0.0.1 port 8554. `camera-recorder@.service`
 runs /usr/local/bin/camera-recorder with the instance number. It uses TCP RTSP,
 optional audio, stream copy, Matroska, 60-second clock-aligned segments and reset
 timestamps. The existing basename is `living_%Y-%m-%d_%H-%M-%S.mkv` in local time.

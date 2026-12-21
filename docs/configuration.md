@@ -1,4 +1,45 @@
-# Decisions, review and recovery
+# Configuration
+
+## Precedence
+
+`--config` selects one TOML file. The default path is
+`/etc/camera-moderation.toml`. The worker reads it at startup. Restart the
+service after editing. A camera's `fps` replaces the global value. Its
+`thresholds` table overrides individual labels and keeps other global entries.
+The worker does not merge environment variables into TOML.
+
+## Settings
+
+The values below come from the example. Supply all required keys, even when
+using the example values.
+
+| Key | Example | Effect |
+| --- | --- | --- |
+| `private` | `/var/lib/camera-moderation` | Local spool, quarantine and SQLite state |
+| `archive` | `/media/recordings` | Parent of existing camera directories |
+| `transfer` | `/media/.camera-transfer` | Private scratch on the archive filesystem |
+| `mode` | `review` | Quarantine matches or opt into `auto-delete` |
+| `provider` | `cpu` | Select `cpu` or `cuda` |
+| `cpu_fallback` | `false` | Allow a CPU session if CUDA startup fails when true |
+| `fps` | 4 | Integer from 1 to 30 |
+| `high` | 0.92 | Single-hit threshold, at most 1 |
+| `hits` | 2 | Minimum separated hits of one label, integer of at least 2 |
+| `gap` | 0.5 | Minimum seconds between counted hits, above 0 and at most 60 |
+| `thresholds` | See below | Exact detector labels with scores above 0 and at most `high` |
+| `cameras` | `[cameras.living]` | One or more named camera tables |
+| `healthchecks` | Omitted | Optional dedicated ping URL. Keep the token private. |
+
+## Example
+
+```toml
+--8<-- "config/example.toml"
+```
+
+The recorder separately reads `/etc/camera-recorder.conf` for numbered
+camera names and RTSP URLs. The monitoring scripts use `MODERATED_CAMERAS`
+to select the closure marker. See [One-camera rollout](./deployment.md).
+
+## Decision rules
 
 One worker holds an exclusive SQLite mutex. One warm session processes a
 single clip at a time with bounded decoder threads and a 2 GiB service limit.
@@ -16,6 +57,8 @@ sample count relative to video duration, invalid tensors, changed files and
 inference failures block new decisions. The decoder has a 150-second deadline.
 Timestamp irregularities can cause conservative failures. A valid short
 recording cannot reveal events the camera never sent.
+
+## Review and recovery
 
 ```sh
 moderate() {

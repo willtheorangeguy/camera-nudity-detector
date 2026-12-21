@@ -1,4 +1,6 @@
-# Offline installation
+# Installation
+
+## Requirements
 
 Use Linux x86-64 with Python 3.11 or 3.12, systemd, /proc, GNU strftime,
 FFmpeg and ffprobe. From the repository root on an online machine matching
@@ -19,6 +21,8 @@ install_model.py checks both hashes and extracts only the model. SHA-256
 The model metadata identifies AGPL-3.0. Review terms before redistribution.
 No runtime downloads. Leave healthchecks unset for zero worker network
 traffic. Restrict outbound access at the host.
+
+## Offline service install
 
 First install as root from the repository root on the target.
 Provision OS packages before going offline or from your own mirror.
@@ -45,6 +49,12 @@ systemd-analyze verify /etc/systemd/system/camera-moderation.service
 runuser -u moderator -- "$py" /opt/moderation/worker.py smoke
 "$py" -m unittest discover -s tests -v
 ```
+
+Expect `CPUExecutionProvider` for the default configuration. The tests run
+from the source tree. The real-model case skips if only the service directory
+contains the model.
+
+## Storage permissions
 
 Use dedicated non-overlapping directories with trusted parents. Incoming,
 ready, local SQLite and quarantine must share one local filesystem. Transfer
@@ -94,3 +104,19 @@ CUDAExecutionProvider. Smoke checks the model hash, all 18 metadata labels,
 output and a profiled convolution on the requested provider. Some auxiliary
 graph operations can run on CPU. Only `cpu_fallback = true` permits a fresh
 CPU session after GPU startup failure. Runtime errors fail the clip.
+
+## Upgrading
+
+Stop the service and inspect pending file operations. Preserve the config,
+ledger and private files together. Stage the new code, verified model and
+dependencies in a fresh directory, run the smoke check as the service user,
+then switch the service and recorder paths together. Keep the previous
+version available until you verify publication and status. No automatic
+database migration is provided.
+
+## Uninstalling
+
+Follow [rollback](./deployment.md#rollback) for every moderated camera.
+After you stop and disable the worker, remove its systemd unit and reload
+systemd. Keep the private volumes and ledger until every clip is accounted
+for. Restoring direct recording bypasses moderation.

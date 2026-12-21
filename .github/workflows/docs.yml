@@ -1,6 +1,16 @@
 name: Docs
 
 on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'docs/**'
+      - 'overrides/**'
+      - 'mkdocs.yml'
+      - '.github/workflows/docs.yml'
+      - '.github/workflows/docs-lint.yml'
+      - 'config/example.toml'
+      - 'LICENSE.md'
   workflow_dispatch:
 
 permissions:
